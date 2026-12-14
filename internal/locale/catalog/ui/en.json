@@ -1,5 +1,9 @@
 {
   "ui.brand.subtitle": "Zone editor · Lineage II",
+  "ui.window.minimize": "Minimize",
+  "ui.window.maximize": "Maximize",
+  "ui.window.restore": "Restore",
+  "ui.window.close": "Close",
   "ui.map.title": "Map",
   "ui.map.client": "Client folder",
   "ui.map.client_hint": "folder containing Maps",

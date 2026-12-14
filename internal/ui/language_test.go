@@ -28,7 +28,8 @@ func TestLanguageSwitchKeepsEditorsAndViewport(t *testing.T) {
 		if selector.X > 170 || selector.Y > 50 || selector.X < 100 || selector.Y < 32 {
 			t.Fatalf("language selector does not fit the compact top card: %v", selector)
 		}
-		if got := s.Layout(gtx); got != (image.Rectangle{Max: image.Pt(1280, 800)}) {
+		want := image.Rect(0, gtx.Dp(titleBarHeight), 1280, 800)
+		if got := s.Layout(gtx); got != want || s.Viewport.Size() != want.Size() {
 			t.Fatalf("viewport after %q: %v", language, got)
 		}
 		if s.Tile.Text() != "23_24" || s.Zone.Name.Text() != "unfinished zone" || !s.Project.Unsaved {

@@ -80,7 +80,7 @@ func main() {
 		// The window opens maximized; 1280×800, centred, is where it goes
 		// when restored (run maximizes it once it exists, so Windows keeps
 		// that size as its restore placement).
-		w.Option(app.Title(appTitle()), app.Size(unit.Dp(1280), unit.Dp(800)), app.CustomRenderer(true))
+		w.Option(app.Title(appTitle()), app.Size(unit.Dp(1280), unit.Dp(800)), app.Decorated(false), app.CustomRenderer(true))
 		w.Perform(system.ActionCenter)
 		if err := run(w, sess, fields, *proj, start, startMode, *fps); err != nil {
 			log.Fatal(err)
@@ -216,10 +216,16 @@ func run(w *app.Window, sess *session, fields startFields, proj string, start *c
 					w.Option(app.Maximized.Option())
 				}
 			}
+		case app.ConfigEvent:
+			shell.Title = e.Config.Title
+			shell.Decorations.Maximized = e.Config.Mode == app.Maximized
 		case app.DestroyEvent:
 			return e.Err
 		case app.FrameEvent:
 			gtx := app.NewContext(&ops, e)
+			if actions := shell.Decorations.Update(gtx); actions != 0 {
+				w.Perform(actions)
+			}
 			if g == nil && view.Valid() && e.Size != (image.Point{}) {
 				var err error
 				if g, err = newGfx(w, view, !measure); err != nil {

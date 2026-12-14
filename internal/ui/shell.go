@@ -6,6 +6,7 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
@@ -28,16 +29,19 @@ var logo = func() *icon.Icon {
 	return ic
 }()
 
-// Shell arranges the window: the 3D viewport fills it edge to edge and
-// every control floats over it on cards. On the home screen (ModeHome) a
-// veil covers the viewport under the brand mark, the language selector
-// and the 2 mode cards. In a mode: the brand mark top left, the mode's
-// tool dock under it, the command bar at the top, the inspector down the
+// Shell arranges the window: the 3D viewport fills the space below the
+// title bar. On the home screen (ModeHome) a veil covers the viewport
+// under the language selector and the 2 mode cards. In a mode: the
+// language selector top left, the mode's tool dock under it, the
+// command bar at the top, the inspector down the
 // right side (the shared map section, then the mode's panel), the status
 // pill at the bottom with the message card over it, the viewport buttons
 // in the scene's bottom right corner, and the floating windows.
 type Shell struct {
 	Theme *material.Theme
+	// Title and the maximize state follow the window's configuration.
+	Title       string
+	Decorations widget.Decorations
 	// Language controls the presentation of this shell without replacing its widgets.
 	Language locale.Language
 	// Mode picks what Layout shows: the home screen, or the inspector
@@ -138,11 +142,11 @@ type Shell struct {
 	// and at the last click ("" hides Click); Tiles names the open tiles.
 	Cursor, Click, Tiles string
 
-	list                                    widget.List
-	languageButtons                         [2]widget.Clickable
-	brandSink, dockSink, barSink, inspector pointerSink
-	languageSink, statusSink, messageSink   pointerSink
-	viewportSink                            pointerSink
+	list                                  widget.List
+	languageButtons                       [2]widget.Clickable
+	dockSink, barSink, inspector          pointerSink
+	languageSink, statusSink, messageSink pointerSink
+	viewportSink                          pointerSink
 }
 
 // NewShell returns a shell with single-line fields holding client and
@@ -195,22 +199,22 @@ func (s *Shell) LanguageRequested(gtx layout.Context) (locale.Language, bool) {
 	return "", false
 }
 
-// Layout lays the window out and returns the viewport rectangle in window
-// pixels (origin top-left): all of it, as the cards float over the scene.
-// Nothing is painted under the viewport but the cards (and, on the home
-// screen, the veil), so the 3D content drawn before Gio's frame shows
-// through and around them.
+// Layout returns the viewport in window pixels. The same offset applies
+// to the scene overlays and Gio's pointer coordinates for picking.
 func (s *Shell) Layout(gtx layout.Context) image.Rectangle {
-	gtx.Constraints.Min = gtx.Constraints.Max
-	area := gtx.Constraints.Max
+	rect := image.Rectangle{Max: gtx.Constraints.Max}
+	rect.Min.Y = s.titleBar(gtx)
+	defer clip.Rect(rect).Push(gtx.Ops).Pop()
+	defer op.Offset(rect.Min).Push(gtx.Ops).Pop()
+	area := rect.Size()
+	gtx.Constraints = layout.Exact(area)
 	s.Viewport.Layout(gtx)
 	m := gtx.Dp(floatMargin)
 	if s.Mode == ModeHome {
 		s.homeVeil(gtx)
-		brand := at(gtx, image.Pt(m, m), s.brand)
-		at(gtx, image.Pt(m, m+brand.Y+gtx.Dp(8)), s.languageSelector)
+		at(gtx, image.Pt(m, m), s.languageSelector)
 		s.homeCards(gtx)
-		return image.Rectangle{Max: s.Viewport.Size()}
+		return rect
 	}
 	zones := s.Mode == ModeZones
 	// The gizmo and the labels sit where the edit camera projected them;
@@ -225,10 +229,9 @@ func (s *Shell) Layout(gtx layout.Context) image.Rectangle {
 		s.pinLabels(gtx)
 	}
 
-	brand := at(gtx, image.Pt(m, m), s.brand)
-	language := at(gtx, image.Pt(m, m+brand.Y+gtx.Dp(8)), s.languageSelector)
+	language := at(gtx, image.Pt(m, m), s.languageSelector)
 	var dock image.Point
-	dockAt := image.Pt(m, m+brand.Y+gtx.Dp(8)+language.Y+gtx.Dp(12))
+	dockAt := image.Pt(m, m+language.Y+gtx.Dp(12))
 	switch s.Mode {
 	case ModeZones:
 		dock = at(gtx, dockAt, s.editorControls(s.dock))
@@ -244,11 +247,11 @@ func (s *Shell) Layout(gtx layout.Context) image.Rectangle {
 	})
 
 	// The command bar and the status pill centre on the part of the
-	// scene the inspector leaves, kept clear of the brand mark and the
+	// scene the inspector leaves, kept clear of the language selector and the
 	// dock.
 	left := m + dock.X + gtx.Dp(16)
 	call, bar := measure(gtx, s.commandBar)
-	barAt := image.Pt(max(m+brand.X+gtx.Dp(16), (ix-bar.X)/2), m)
+	barAt := image.Pt(max(m+language.X+gtx.Dp(16), (ix-bar.X)/2), m)
 	barAt.X = min(barAt.X, max(m, ix-bar.X-gtx.Dp(8)))
 	place(gtx, barAt, call)
 	s.Project.anchor = barAt.Add(image.Pt(gtx.Dp(6), bar.Y+gtx.Dp(6)))
@@ -275,7 +278,7 @@ func (s *Shell) Layout(gtx layout.Context) image.Rectangle {
 		s.editorControls(func(gtx layout.Context) layout.Dimensions { s.waterMenu(gtx); return layout.Dimensions{} })(gtx)
 	}
 	s.editorControls(func(gtx layout.Context) layout.Dimensions { s.meshMenu(gtx); return layout.Dimensions{} })(gtx)
-	return image.Rectangle{Max: s.Viewport.Size()}
+	return rect
 }
 
 func (s *Shell) editorControls(w layout.Widget) layout.Widget {
@@ -304,23 +307,6 @@ func (s *Shell) DiscardEditorInput(gtx layout.Context) {
 func place(gtx layout.Context, p image.Point, call op.CallOp) {
 	defer op.Offset(p).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
-}
-
-// brand is the logo card: the app icon, its name and what it edits.
-func (s *Shell) brand(gtx layout.Context) layout.Dimensions {
-	inset := layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(8), Left: unit.Dp(10), Right: unit.Dp(16)}
-	return card(gtx, &s.brandSink, inset, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return logo.Layout(gtx, 30, white) }),
-			layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(s.text("Zone Builder", titleSize, font.SemiBold, textColor, 1)),
-					layout.Rigid(s.text(locale.Text(s.Language, "ui.brand.subtitle"), captionSize, font.Normal, dimText, 1)),
-				)
-			}),
-		)
-	})
 }
 
 // languageSelector is separate from the inspector's scrolling column and
