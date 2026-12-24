@@ -491,10 +491,17 @@ func (e *spawnEditor) preview() (render.ZoneShape, bool) {
 	return rs, true
 }
 
-// areaColor is area id's colour in the overlay and the list: the zone
-// colour palette, in turn.
+// areaColors are the areas' colours. The user does not pick them, so none
+// is red or orange, which would read as a problem.
+var areaColors = []zone.Color{
+	{0x3C, 0xB4, 0x4B}, {0x42, 0xD4, 0xF4}, {0xFF, 0xE1, 0x19}, {0x43, 0x63, 0xD8},
+	{0xF0, 0x32, 0xE6}, {0xFF, 0xFF, 0xFF},
+}
+
+// areaColor is area id's colour in the overlay and the list: areaColors, in
+// turn.
 func areaColor(id spawn.AreaID) zone.Color {
-	return zoneColors[(max(int(id), 1)-1)%len(zoneColors)]
+	return areaColors[(max(int(id), 1)-1)%len(areaColors)]
 }
 
 func areaNRGBA(id spawn.AreaID) color.NRGBA {
