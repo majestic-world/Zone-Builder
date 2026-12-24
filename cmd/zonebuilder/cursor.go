@@ -18,8 +18,8 @@ import (
 // release and still count as a click rather than a drag to look.
 const clickSlop = 3
 
-// cursorProbe tracks the pointer over the viewport for the status bar: the
-// world position under the cursor and at the last click.
+// cursorProbe tracks the pointer over the viewport: where it is, and the
+// world position at the last click.
 type cursorProbe struct {
 	cursor   f32.Point
 	inside   bool
@@ -27,8 +27,7 @@ type cursorProbe struct {
 	pressing bool
 	// button is the one button the press being tracked holds.
 	button pointer.Buttons
-	// clicked is set after the first click; clickHit tells whether it hit.
-	clicked  bool
+	// clickHit tells whether the last click hit a surface.
 	clickHit bool
 	click    scene.Hit
 }
@@ -56,30 +55,21 @@ func (c *cursorProbe) handle(e pointer.Event) pointer.Buttons {
 		if !click {
 			return 0
 		}
-		if c.button == pointer.ButtonPrimary {
-			c.clicked = true
-		}
 		return c.button
 	}
 	return 0
 }
 
-// status is the status pill's text: the server position under the cursor
-// and at the last click ("" before the first), rounded to whole units as
-// //pos prints them.
-func (c *cursorProbe) status(s *scene.World, cam *camera.Camera, viewport image.Point, lang locale.Language) (cursor, click string) {
+// cameraStatus is the status pill's text: cam's position in s in server
+// coordinates, rounded to whole units as //pos prints them.
+func cameraStatus(s *scene.World, cam *camera.Camera, lang locale.Language) string {
 	if s == nil {
-		return locale.Text(lang, "actions.cursor.no_map"), ""
+		return locale.Text(lang, "actions.camera.no_map")
 	}
-	cursor = locale.Text(lang, "actions.cursor.outside")
-	if c.inside {
-		h, ok := pickAt(s, cam, c.cursor, viewport)
-		cursor = locale.Format(lang, "actions.cursor.current", map[string]string{"position": describeHitLang(h, ok, lang)})
-	}
-	if c.clicked {
-		click = locale.Format(lang, "actions.cursor.last_click", map[string]string{"position": describeHitLang(c.click, c.clickHit, lang)})
-	}
-	return cursor, click
+	p := scene.ToServer(worldPosition(s, cam.Position))
+	return locale.Format(lang, "actions.camera.position", map[string]string{
+		"x": fmt.Sprint(round(p.X)), "y": fmt.Sprint(round(p.Y)), "z": fmt.Sprint(round(p.Z)),
+	})
 }
 
 func describeHitLang(h scene.Hit, ok bool, lang locale.Language) string {

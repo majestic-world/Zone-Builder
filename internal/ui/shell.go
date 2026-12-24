@@ -138,9 +138,9 @@ type Shell struct {
 	// Message is the last outcome ("" for none), shown over the status
 	// pill with the armed tool's hints (Zone.Info).
 	Message string
-	// Cursor and Click are the status pill's positions under the cursor
-	// and at the last click ("" hides Click); Tiles names the open tiles.
-	Cursor, Click, Tiles string
+	// CameraPos is the status pill's camera position; Tiles names the
+	// open tiles.
+	CameraPos, Tiles string
 
 	list                                  widget.List
 	languageButtons                       [2]widget.Clickable
@@ -400,8 +400,8 @@ func (s *Shell) loading(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-// statusPill is the bottom bar: the server position under the cursor, at
-// the last click, and the open tiles.
+// statusPill is the bottom bar: the camera's server position and the open
+// tiles.
 func (s *Shell) statusPill(gtx layout.Context) layout.Dimensions {
 	item := func(ic *icon.Icon, txt string) []layout.FlexChild {
 		if txt == "" {
@@ -415,8 +415,7 @@ func (s *Shell) statusPill(gtx layout.Context) layout.Dimensions {
 		}
 	}
 	var children []layout.FlexChild
-	children = append(children, item(icon.Crosshair, s.Cursor)...)
-	children = append(children, item(icon.MousePointer2, s.Click)...)
+	children = append(children, item(icon.Crosshair, s.CameraPos)...)
 	children = append(children, item(icon.Layers, s.Tiles)...)
 	if len(children) > 0 {
 		children = children[:len(children)-1]

@@ -438,7 +438,7 @@ func run(w *app.Window, sess *session, fields startFields, proj string, start *c
 			if !shell.EditorLocked {
 				m.present(gtx, ws)
 			}
-			shell.Cursor, shell.Click = ws.probe.status(ws.world(), &ws.cam, ws.viewport(), shell.Language)
+			shell.CameraPos = cameraStatus(ws.world(), &ws.cam, shell.Language)
 			shell.Tiles, shell.Warnings = loadedTiles(ws.tiles, shell.Language)
 
 			shell.Mode = modes.active
