@@ -41,6 +41,25 @@ Os testes que leem o cliente real (em `internal/l2pkg`, `cmd/zbmodel` e outros) 
 ZB_CLIENT="C:/caminho/do/cliente" go test ./...
 ```
 
+## Publicar uma versão
+
+```sh
+make deploy-preview   # compila, gera e confere o zip; mostra o que seria publicado, sem gravar no remoto
+make deploy           # publica a release no GitHub
+```
+
+Além dos requisitos acima, os 2 comandos precisam de Git e Node.js 22.12 ou mais novo. Só `make deploy` precisa do [GitHub CLI](https://cli.github.com/) atualizado, autenticado (`gh auth login`) com permissão de escrita em `majestic-world/Zone-Builder`.
+
+1. Mude `APP_VERSION` no `.env` para `X.Y` ou `X.Y.Z` (`1.4` equivale a `1.4.0`). Um sufixo, como em `1.5-beta.1`, publica uma pré-release, que não vira a Latest.
+2. Rode `make deploy-preview`, que aceita alterações locais.
+3. Faça commit, envie a `main` ao GitHub e rode `make deploy`. O comando não faz commit nem push.
+
+O deploy para antes de publicar se a branch não for a `main`, houver alterações locais, a `main` diferir de `origin/main`, a tag já existir ou a versão não superar a Latest. O zip precisa ter só o executável e as 2 DLLs do ANGLE, e o executável precisa ser da versão do `.env` e do commit publicado.
+
+**Contrato da release.** A tag e o título são a versão sem prefixo (`1.4`), e o único anexo é o zip de `make dist`. O GitHub troca os espaços do nome por pontos: `Zone.Builder.By.Mk.v1.4.zip`. O app não se atualiza sozinho.
+
+**Se falhar depois do envio.** A release nasce como rascunho e só fica visível depois que o tamanho e o SHA-256 do anexo no GitHub batem com os do zip local. Numa falha nessa etapa, apague o rascunho na página de releases e rode `make deploy` de novo. Se a release já estiver publicada e só a tag local faltar, rode `git fetch origin tag <versão>`.
+
 ## Traduções para desenvolvimento
 
 Mensagens da interface ficam embutidas em `internal/locale/catalog/<área>/pt-BR.json` e `en.json`. Ao acrescentar uma área, crie **os dois arquivos**: cada chave estável começa com `<área>.`, e os dois idiomas precisam conter as mesmas chaves, os mesmos parâmetros nomeados (`{name}`) e, para mensagens com contagem, as variantes `one` e `other`. A forma `one` vale somente para 1; `other` vale para 0 e demais contagens. Use uma frase completa por variante, não fragmentos concatenados.

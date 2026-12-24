@@ -6,7 +6,7 @@ POWERSHELL ?= pwsh
 # Flags for the app, e.g. `make run ARGS="-project giran.zbproj"`.
 ARGS ?=
 
-.PHONY: build run dist
+.PHONY: build run dist deploy deploy-preview
 
 build:
 	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1
@@ -17,3 +17,8 @@ run: build
 # Zips bin/ into "dist/Zone Builder By Mk v<APP_VERSION>.zip".
 dist: build
 	$(POWERSHELL) -NoProfile -ExecutionPolicy Bypass -File scripts/dist.ps1
+
+# Publishes the zip of `make dist` as GitHub release <APP_VERSION>;
+# deploy-preview builds and checks it without touching the remote.
+deploy deploy-preview:
+	@node scripts/deploy.mjs $(if $(filter deploy-preview,$@),--dry-run)
