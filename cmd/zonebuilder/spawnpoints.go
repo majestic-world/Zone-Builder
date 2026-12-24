@@ -92,7 +92,7 @@ func placementRequest(a spawn.Area, seed uint64) placement.Request {
 	return placement.Request{
 		Outline: o, ZMin: float64(a.ZMin), ZMax: float64(a.ZMax),
 		Count: a.Params.Count, Radius: float64(a.Params.Radius), Clearance: float64(a.Params.Clearance),
-		Height: float64(model.MonsterHeight), Seed: seed,
+		Height: float64(model.MonsterHeight), Seed: seed, NoMeshFloor: a.Params.NoMeshFloor,
 	}
 }
 

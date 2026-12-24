@@ -12,6 +12,29 @@ import (
 	"zonebuilder/internal/ui"
 )
 
+// The toggle reaches the distribution's request, starts on, and comes back
+// on with a second click. Catches it inverted or not wired to generation.
+func TestMeshFloorToggleReachesTheDistribution(t *testing.T) {
+	e := newSpawnEditor(&app.Window{}, 9)
+	id := e.doc.NewAreaID()
+	if err := e.apply(spawn.CreateArea{ID: id, Name: "platform", Params: spawn.DefaultParams(9)}); err != nil {
+		t.Fatal(err)
+	}
+	var cam camera.Camera
+	check := func(on bool) {
+		t.Helper()
+		a, _ := e.doc.Area(id)
+		if got := !placementRequest(a, 1).NoMeshFloor; got != on {
+			t.Fatalf("mesh floor in the request = %v, want %v", got, on)
+		}
+	}
+	check(true)
+	for _, on := range []bool{false, true} {
+		e.listRequests([]any{ui.SetMeshFloor{Area: id, On: on}}, nil, &cam)
+		check(on)
+	}
+}
+
 // Repeated generation clicks must not replace approved points using the old
 // count when the focused field contains an invalid integer.
 func TestInvalidPendingFieldPreventsGeneration(t *testing.T) {

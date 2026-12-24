@@ -49,6 +49,8 @@ type Vertex struct{ X, Y float64 }
 // back to the first, either winding, maybe concave) and Z range, how many
 // points, the monster's collision radius and height, the clearance kept
 // from obstacles on top of the radius, and the generator's seed.
+// NoMeshFloor leaves static meshes out of the floor: every face of one is
+// then an obstacle, whether its actor blocks or not.
 type Request struct {
 	Outline    []Vertex
 	ZMin, ZMax float64
@@ -57,6 +59,8 @@ type Request struct {
 	Clearance  float64
 	Height     float64
 	Seed       uint64
+
+	NoMeshFloor bool
 }
 
 // Point is a spawn point in server coordinates, with its heading in
@@ -90,16 +94,17 @@ const jitterReach = CellSize/2*math.Sqrt2 + 1
 //   - a cell is a candidate when its centre lies inside the outline, at
 //     least Radius from its edges;
 //   - its floor is the highest face monsters stand on (isFloor: terrain,
-//     BSP or a blocking static mesh, not a water sheet) with a normal Z
-//     of FloorNormalZ or more, between ZMin and ZMax, at its centre;
+//     BSP or, unless NoMeshFloor, a blocking static mesh, not a water
+//     sheet) with a normal Z of FloorNormalZ or more, between ZMin and
+//     ZMax, at its centre;
 //   - a cell whose floor is under the water of a volume (the vertical line
 //     through its centre crosses the volume above the floor, lower than
 //     Height above it) is left out;
 //   - an obstacle (isObstacle: a static mesh or BSP face too steep to
-//     stand on, or a mesh water sheet) blocks the cell when its part
-//     between SliceBelow under the floor and Height above it comes within
-//     Radius + Clearance of the centre on the X/Y plane: a free cell's
-//     centre lies farther;
+//     stand on, a mesh water sheet, or any mesh face with NoMeshFloor)
+//     blocks the cell when its part between SliceBelow under the floor
+//     and Height above it comes within Radius + Clearance of the centre
+//     on the X/Y plane: a free cell's centre lies farther;
 //   - each point is the farthest from the points so far of Candidates
 //     free cells drawn at random, never nearer than 2 Radius to any of
 //     them, moved at random within its cell (no farther than keeps it
@@ -250,10 +255,10 @@ func (gr *grid) scan(g Geometry, r Request) {
 	var obstacles []scene.Triangle
 	g.Geometry(box, func(t scene.Triangle) {
 		switch {
-		case isFloor(t):
+		case r.isFloor(t):
 			gr.floor(t, r)
 			gr.index(t, jitterReach)
-		case isObstacle(t):
+		case r.isObstacle(t):
 			obstacles = append(obstacles, t)
 			gr.index(t, reach)
 		}
@@ -401,24 +406,25 @@ func clipZ(out, poly [][3]float64, z float64, below bool) [][3]float64 {
 }
 
 // isFloor reports a triangle monsters may stand on: terrain, BSP or a
-// static mesh whose actor blocks (players fall through the others), not a
-// water sheet, facing up enough.
-func isFloor(t scene.Triangle) bool {
-	solid := t.Surface == scene.SurfaceTerrain || t.Surface == scene.SurfaceBSP || t.Surface == scene.SurfaceMesh && t.Blocks
+// static mesh whose actor blocks (players fall through the others; none
+// with NoMeshFloor), not a water sheet, facing up enough.
+func (r *Request) isFloor(t scene.Triangle) bool {
+	solid := t.Surface == scene.SurfaceTerrain || t.Surface == scene.SurfaceBSP || t.Surface == scene.SurfaceMesh && t.Blocks && !r.NoMeshFloor
 	return solid && !t.Water && float64(t.Normal.Z) >= FloorNormalZ
 }
 
 // isObstacle reports a triangle that keeps monsters away from it: a BSP
 // or static mesh face too steep to stand on, or a mesh water sheet. A
 // mesh face facing up enough that is not floor (it does not block: a decal
-// or a rug) is walked over, not around.
-func isObstacle(t scene.Triangle) bool {
+// or a rug) is walked over, not around. With NoMeshFloor every mesh face
+// is an obstacle.
+func (r *Request) isObstacle(t scene.Triangle) bool {
 	steep := float64(t.Normal.Z) < FloorNormalZ
 	switch t.Surface {
 	case scene.SurfaceBSP:
 		return steep
 	case scene.SurfaceMesh:
-		return steep || t.Water
+		return steep || t.Water || r.NoMeshFloor
 	}
 	return false
 }
@@ -553,7 +559,7 @@ func (gr *grid) support(c *cell, x, y float64, r Request) (float64, bool) {
 		ref := gr.nearby[head-1]
 		head = ref.next
 		t := gr.triangles[ref.triangle]
-		if !isFloor(t) || !inTriangle(x, y, float64(t.A.X), float64(t.A.Y), float64(t.B.X), float64(t.B.Y), float64(t.C.X), float64(t.C.Y)) {
+		if !r.isFloor(t) || !inTriangle(x, y, float64(t.A.X), float64(t.A.Y), float64(t.B.X), float64(t.B.Y), float64(t.C.X), float64(t.C.Y)) {
 			continue
 		}
 		h := float64(t.A.Z) - (float64(t.Normal.X)*(x-float64(t.A.X))+float64(t.Normal.Y)*(y-float64(t.A.Y)))/float64(t.Normal.Z)
@@ -574,7 +580,7 @@ func (gr *grid) clearAt(c *cell, x, y, z float64, r Request) bool {
 		ref := gr.nearby[head-1]
 		head = ref.next
 		t := gr.triangles[ref.triangle]
-		if isFloor(t) {
+		if r.isFloor(t) {
 			continue
 		}
 		tri := [3][3]float64{{float64(t.A.X), float64(t.A.Y), float64(t.A.Z)}, {float64(t.B.X), float64(t.B.Y), float64(t.B.Z)}, {float64(t.C.X), float64(t.C.Y), float64(t.C.Z)}}

@@ -87,6 +87,11 @@ func TestInputChangeAfterSetPointsMarksAreaStale(t *testing.T) {
 			p.Clearance = 48
 			return spawn.SetParams{Area: id, Params: p}
 		},
+		"mesh floor": func(id spawn.AreaID, a spawn.Area) spawn.Command {
+			p := a.Params
+			p.NoMeshFloor = true
+			return spawn.SetParams{Area: id, Params: p}
+		},
 	}
 	for name, change := range changes {
 		t.Run(name, func(t *testing.T) {

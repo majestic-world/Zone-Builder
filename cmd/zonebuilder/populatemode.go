@@ -155,6 +155,9 @@ func (p *populateMode) present(gtx layout.Context, ws *workspace) {
 	info := spawns.pointsPanel(lang)
 	panel.PointsNote, panel.PointStats, panel.PointWarnings = info.note, info.stats, info.warnings
 	panel.Generating, panel.Adding = spawns.generating != 0, spawns.adding
+	if a, ok := spawns.selectedArea(); ok {
+		panel.MeshFloorOn = !a.Params.NoMeshFloor
+	}
 	if a, ok := spawns.doc.Area(spawns.generating); ok && shell.Loading == "" {
 		shell.Loading, shell.Progress = locale.Format(lang, "spawn.generate.loading", map[string]string{"name": a.Name}), 0
 	}

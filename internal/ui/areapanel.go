@@ -59,6 +59,10 @@ type AreaPanel struct {
 	// Regenerate with another one; AddPoints toggles adding points with
 	// viewport clicks.
 	Generate, Regenerate, AddPoints widget.Clickable
+	// MeshFloor toggles whether the selected area's points may stand on
+	// blocking static meshes; MeshFloorOn lights it.
+	MeshFloor   widget.Clickable
+	MeshFloorOn bool
 	// PointsNote is the points section's note; PointStats are its lines
 	// (free floor, spacing) and PointWarnings the ones in the warning
 	// colour (stale points, the distribution's warnings). Generating
@@ -114,6 +118,12 @@ type (
 		Area       spawn.AreaID
 		Regenerate bool
 	}
+	// SetMeshFloor: the Static mesh como chão toggle, On to let points
+	// stand on blocking static meshes.
+	SetMeshFloor struct {
+		Area spawn.AreaID
+		On   bool
+	}
 	// AddPoints: the Adicionar pontos toggle, On to start adding.
 	AddPoints struct {
 		Area spawn.AreaID
@@ -138,7 +148,7 @@ func (p *AreaPanel) Reset() {
 
 // Discard consumes pending events without accepting any editor action.
 func (p *AreaPanel) Discard(gtx layout.Context) {
-	discardClicks(gtx, &p.Duplicate, &p.Delete, &p.Generate, &p.Regenerate, &p.AddPoints)
+	discardClicks(gtx, &p.Duplicate, &p.Delete, &p.Generate, &p.Regenerate, &p.AddPoints, &p.MeshFloor)
 	for _, r := range p.Rows {
 		w := p.widgets(r.ID)
 		discardClicks(gtx, &w.pick, &w.toggle)
@@ -178,6 +188,10 @@ func (p *AreaPanel) Update(gtx layout.Context, a spawn.Area, ok bool) []any {
 	regenerate := p.Regenerate.Clicked(gtx)
 	if p.AddPoints.Clicked(gtx) {
 		reqs = append(reqs, AddPoints{Area: a.ID, On: !p.Adding})
+	}
+	if p.MeshFloor.Clicked(gtx) {
+		// On when the area has it off now.
+		reqs = append(reqs, SetMeshFloor{Area: a.ID, On: a.Params.NoMeshFloor})
 	}
 	values := [areaFields]string{
 		AreaName:      a.Name,
@@ -313,8 +327,8 @@ func (s *Shell) selectedArea(sel *AreaRow) []layout.FlexChild {
 }
 
 // areaPoints is the section on the selected area's points: Gerar and
-// Regerar, the Adicionar pontos toggle, the free floor and spacing, and
-// the warnings.
+// Regerar, the Static mesh como chão and Adicionar pontos toggles, the
+// free floor and spacing, and the warnings.
 func (s *Shell) areaPoints() []layout.FlexChild {
 	p := &s.Spawn
 	generate := locale.Text(s.Language, "spawn.points.generate")
@@ -327,6 +341,7 @@ func (s *Shell) areaPoints() []layout.FlexChild {
 			s.button(&p.Generate, primaryButton, icon.MapPin, generate),
 			s.button(&p.Regenerate, secondaryButton, icon.Redo2, locale.Text(s.Language, "spawn.points.regenerate")),
 		)),
+		layout.Rigid(s.spaced(s.toggleButton(&p.MeshFloor, icon.Layers, locale.Text(s.Language, "spawn.points.mesh_floor"), p.MeshFloorOn))),
 		layout.Rigid(s.spaced(s.toggleButton(&p.AddPoints, icon.Plus, locale.Text(s.Language, "spawn.points.add"), p.Adding))),
 	}
 	for _, line := range p.PointStats {

@@ -537,6 +537,8 @@ func (e *spawnEditor) listRequest(req any, w *scene.World, cam *camera.Camera) l
 		return e.setField(r.Area, r.Field, r.Text)
 	case ui.GenerateArea:
 		return e.generate(w, r.Regenerate)
+	case ui.SetMeshFloor:
+		return e.setMeshFloor(r.Area, r.On)
 	case ui.AddPoints:
 		return e.setAdding(r.On)
 	}
@@ -658,6 +660,25 @@ func (e *spawnEditor) setField(id spawn.AreaID, f ui.AreaField, text string) loc
 	}
 	log.Printf("spawn: %s: %s = %d", a.Name, fieldMessage(f).Render(locale.PtBR), n)
 	return locale.Message{Key: "spawn.field.set", Args: map[string]string{"name": a.Name, "value": intArg(n)}, Parts: map[string]locale.Message{"field": fieldMessage(f)}}
+}
+
+// setMeshFloor sets whether area id's points may stand on blocking static
+// meshes, from the next generation on.
+func (e *spawnEditor) setMeshFloor(id spawn.AreaID, on bool) locale.Message {
+	a, ok := e.doc.Area(id)
+	if !ok {
+		return locale.Message{}
+	}
+	p := a.Params
+	p.NoMeshFloor = !on
+	if e.apply(spawn.SetParams{Area: id, Params: p}) != nil {
+		return locale.Message{Key: "spawn.field.failed"}
+	}
+	log.Printf("spawn: %s: static mesh como chão = %t", a.Name, on)
+	if on {
+		return locale.Message{Key: "spawn.points.mesh_floor_on", Args: map[string]string{"name": a.Name}}
+	}
+	return locale.Message{Key: "spawn.points.mesh_floor_off", Args: map[string]string{"name": a.Name}}
 }
 
 // problemRows rebuilds the problem panel's rows when the document or the

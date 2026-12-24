@@ -14,6 +14,7 @@ import (
 	"gioui.org/op"
 
 	"zonebuilder/internal/spawn"
+	"zonebuilder/internal/ui/icon"
 )
 
 type areaGenerationObservation struct {
@@ -87,6 +88,13 @@ func (h *areaPanelInput) frame(discard bool) []any {
 				if err := h.doc.Apply(spawn.SetParams{Area: r.Area, Params: params}); err != nil {
 					h.t.Fatal(err)
 				}
+			case SetMeshFloor:
+				a, _ := h.doc.Area(r.Area)
+				params := a.Params
+				params.NoMeshFloor = !r.On
+				if err := h.doc.Apply(spawn.SetParams{Area: r.Area, Params: params}); err != nil {
+					h.t.Fatal(err)
+				}
 			case GenerateArea:
 				a, _ := h.doc.Area(r.Area)
 				h.generations = append(h.generations, areaGenerationObservation{params: a.Params, regenerate: r.Regenerate})
@@ -106,6 +114,7 @@ func (h *areaPanelInput) frame(discard bool) []any {
 	for i, button := range []layout.Widget{
 		h.shell.button(&p.Generate, primaryButton, nil, "Gerar"),
 		h.shell.button(&p.Regenerate, secondaryButton, nil, "Regerar"),
+		h.shell.toggleButton(&p.MeshFloor, icon.Layers, "Chão", p.MeshFloorOn),
 	} {
 		buttonContext := gtx
 		buttonContext.Constraints = layout.Exact(image.Pt(120, 40))
@@ -149,6 +158,23 @@ func (h *areaPanelInput) clickGeneration(regenerate bool) {
 		pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(x, 320)},
 		pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: f32.Pt(x, 320)},
 	)
+}
+
+// Each click on the mesh floor toggle flips the area's option, and a
+// generation clicked in the same frame already sees it.
+func TestAreaPanelMeshFloorClickFlipsTheOptionBeforeGeneration(t *testing.T) {
+	h := newAreaPanelInput(t)
+	for i, off := range []bool{true, false} {
+		h.router.Queue(
+			pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(300, 320)},
+			pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: f32.Pt(300, 320)},
+		)
+		h.clickGeneration(false)
+		h.frame(false)
+		if len(h.generations) != i+1 || h.generations[i].params.NoMeshFloor != off {
+			t.Fatalf("click %d: generations %+v, want one more with NoMeshFloor %v", i+1, h.generations, off)
+		}
+	}
 }
 
 func TestAreaPanelGenerationAppliesFocusedEditsFirst(t *testing.T) {

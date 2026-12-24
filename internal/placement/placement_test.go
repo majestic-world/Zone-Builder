@@ -287,6 +287,40 @@ func TestPointsOnBlockingMeshFloorNotOnPassableMeshNorSteepTerrain(t *testing.T)
 	}
 }
 
+// With NoMeshFloor a blocking mesh floor alone takes no point, and a mesh
+// platform or decal lying on terrain pushes the points away from it, while
+// the terrain around still takes them. Catches the option ignored, or a
+// mesh's upper face neither floor nor obstacle.
+func TestNoMeshFloorMakesEveryMeshAnObstacle(t *testing.T) {
+	platform := func(z float32, blocks bool) []scene.Triangle {
+		a, b := tri(scene.SurfaceMesh, v(400, 400, z), v(600, 400, z), v(600, 600, z)), tri(scene.SurfaceMesh, v(400, 400, z), v(600, 600, z), v(400, 600, z))
+		a.Blocks, b.Blocks = blocks, blocks
+		return []scene.Triangle{a, b}
+	}
+	r := request(square(400, 400, 600, 600), 5)
+	alone := &world{tris: platform(0, true)}
+	if got := placement.Distribute(alone, r); got.Fit() != 5 {
+		t.Fatalf("mesh floor on: %d points on the platform, want 5", got.Fit())
+	}
+	r.NoMeshFloor = true
+	if got := placement.Distribute(alone, r); got.Fit() != 0 || got.FreeArea != 0 {
+		t.Errorf("mesh floor off: %d points over %v units² on the platform, want none", got.Fit(), got.FreeArea)
+	}
+	r = request(square(0, 0, 1000, 1000), 200)
+	r.NoMeshFloor = true
+	for _, blocks := range []bool{true, false} {
+		got := placement.Distribute(&world{tris: append(ground(-1000, -1000, 2000, 2000, 0), platform(2, blocks)...)}, r)
+		if got.Fit() < 50 {
+			t.Errorf("blocks %v: %d points on the terrain, want it filled", blocks, got.Fit())
+		}
+		for _, p := range got.Points {
+			if d := rectDistance(float64(p.X), float64(p.Y), 400, 400, 600, 600); d <= r.Radius+r.Clearance {
+				t.Errorf("blocks %v: point %v %.2f from the mesh, want > %v", blocks, p, d, r.Radius+r.Clearance)
+			}
+		}
+	}
+}
+
 // A water volume over the field's west half, its top above the ground,
 // leaves that half without points. Catches water ignored.
 func TestWaterLeavesItsHalfOfTheFieldEmpty(t *testing.T) {

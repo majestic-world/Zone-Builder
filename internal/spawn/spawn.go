@@ -35,6 +35,10 @@ type Params struct {
 	// Clearance is the distance points keep from static meshes and walls
 	// beyond Radius.
 	Clearance int
+	// NoMeshFloor keeps points off static meshes: they are only obstacles.
+	// The zero value, also what older project files load as, lets points
+	// stand on the meshes that block players.
+	NoMeshFloor bool
 }
 
 // The defaults of a new area's Params.
@@ -47,7 +51,7 @@ func DefaultParams(radius int) Params {
 }
 
 // Fingerprint identifies the inputs of a distribution: outline, Z range,
-// Count, Radius, Clearance and seed. Equal inputs give equal fingerprints;
+// Params and seed. Equal inputs give equal fingerprints;
 // the empty Fingerprint is "never generated".
 type Fingerprint string
 
@@ -96,6 +100,10 @@ func (a Area) Fingerprint(seed uint64) Fingerprint {
 		buf = binary.AppendVarint(buf, int64(n))
 	}
 	buf = binary.AppendUvarint(buf, seed)
+	// Only when set, so the fingerprints in older project files still match.
+	if a.Params.NoMeshFloor {
+		buf = append(buf, 1)
+	}
 	sum := sha256.Sum256(buf)
 	return Fingerprint(hex.EncodeToString(sum[:16]))
 }
