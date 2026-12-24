@@ -14,6 +14,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 
 	"zonebuilder/internal/ui/icon"
 )
@@ -131,7 +132,7 @@ func (w *FloatWindow) Layout(gtx layout.Context, s *Shell, ic *icon.Icon, title 
 
 	defer op.Offset(w.pos).Push(gtx.Ops).Pop()
 	size := image.Pt(w.size.X, h)
-	fillRRect(gtx, size, cardRadius, cardSurface, hairline)
+	floatSurface(gtx, size)
 	// Take every pointer event over the window, so none reaches the
 	// viewport below; the controls laid out next sit on top of this area.
 	w.sink.add(gtx, size)
@@ -144,7 +145,7 @@ func (w *FloatWindow) Layout(gtx layout.Context, s *Shell, ic *icon.Icon, title 
 
 	if !w.Collapsed {
 		line := image.Rect(0, titleH-1, w.size.X, titleH)
-		paint.FillShape(gtx.Ops, hairline, clip.Rect(line).Op())
+		paint.FillShape(gtx.Ops, lineColor, clip.Rect(line).Op())
 		w.body(gtx, s, titleH, body)
 		w.grip(gtx)
 	}
@@ -167,7 +168,7 @@ func (w *FloatWindow) titleBar(gtx layout.Context, s *Shell, ic *icon.Icon, titl
 				layout.Rigid(s.iconToggle(&w.collapse, chevron, false)),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return layout.Inset{Left: unit.Dp(2), Right: unit.Dp(8)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return ic.Layout(gtx, iconSize, accentText)
+						return ic.Layout(gtx, iconSize, dimText)
 					})
 				}),
 				layout.Flexed(1, s.text(title, bodySize, font.SemiBold, textColor, 1)),
@@ -183,7 +184,7 @@ func (w *FloatWindow) body(gtx layout.Context, s *Shell, titleH int, body layout
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(size)
 	w.list.Axis = layout.Vertical
-	s.scrollList(&w.list).Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+	s.scrollList(&w.list, material.Overlay).Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 		return layout.Inset{Top: unit.Dp(12), Bottom: unit.Dp(6), Left: unit.Dp(14), Right: unit.Dp(14)}.Layout(gtx, body)
 	})
 }

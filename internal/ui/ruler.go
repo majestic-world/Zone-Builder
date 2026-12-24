@@ -78,11 +78,11 @@ func (s *Shell) ruler(r Ruler) layout.Widget {
 		x0 := axis + barW + gtx.Dp(6) // the histogram's left edge
 
 		// The axis line and the range bar with its Z on the left.
-		fill(image.Rect(axis+barW/2, pad, axis+barW/2+1, h-pad), strongLine)
+		fill(image.Rect(axis+barW/2, pad, axis+barW/2+1, h-pad), thumbColor)
 		top, bottom := y(r.ZMax), y(r.ZMin)
 		fill(image.Rect(axis, top, axis+barW, max(bottom, top+1)), r.Color)
 		label := func(z float64, yy int, c color.NRGBA) {
-			call, size := measure(gtx, s.text(locale.Number(s.Language, float64(int(math.Round(z))), 0), captionSize, font.Medium, c, 1))
+			call, size := measure(gtx, s.text(locale.Number(s.Language, float64(int(math.Round(z))), 0), bodySize, font.Medium, c, 1))
 			place(gtx, image.Pt(axis-gtx.Dp(4)-size.X, yy-size.Y/2), call)
 		}
 		label(r.ZMax, top, textColor)
@@ -126,7 +126,7 @@ func (s *Shell) ruler(r Ruler) layout.Widget {
 				ink = errorText
 			}
 			fill(image.Rect(axis, ym, x0+histW, ym+1), ink)
-			call, size := measure(gtx, s.text(m.Text, captionSize, font.Medium, ink, 1))
+			call, size := measure(gtx, s.text(m.Text, bodySize, font.Medium, ink, 1))
 			at := max(ym-size.Y/2, below)
 			place(gtx, image.Pt(min(x0+histW+gtx.Dp(4), w-size.X), at), call)
 			below = at + size.Y

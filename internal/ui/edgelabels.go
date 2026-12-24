@@ -49,19 +49,22 @@ func (s *Shell) PinClicked(gtx layout.Context) (int, bool) {
 
 // edgeLabel draws l as a tag centred on l.At; with pick it takes clicks.
 func (s *Shell) edgeLabel(gtx layout.Context, l EdgeLabel, pick *widget.Clickable) {
-	ink, fill := textColor, cardSurface
+	ink, fill := textColor, panelColor
 	if l.Alert {
 		ink, fill = errorText, errorSoft
 	}
 	call, size := measure(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: unit.Dp(2), Bottom: unit.Dp(2), Left: unit.Dp(6), Right: unit.Dp(6)}.Layout(gtx,
-			s.text(l.Text, captionSize, font.Medium, ink, 1))
+			s.text(l.Text, bodySize, font.Medium, ink, 1))
 	})
 	at := l.At.Round().Sub(size.Div(2))
 	off := op.Offset(at).Push(gtx.Ops)
 	tag := func(gtx layout.Context) layout.Dimensions {
-		fillRRect(gtx, size, controlRadius, fill, hairline)
+		fillRRect(gtx, size, controlRadius, fill)
 		call.Add(gtx.Ops)
+		if pick != nil {
+			pointerCursor(gtx, size)
+		}
 		return layout.Dimensions{Size: size}
 	}
 	if pick != nil {

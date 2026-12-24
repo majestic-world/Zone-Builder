@@ -37,13 +37,13 @@ const (
 	areaFields
 )
 
-// AreaPanel is the population mode's controls: the shape tools of the
-// dock, the area list with its show/hide toggles, the area problems, and
+// AreaPanel is the population mode's controls: the toolbar's shape tools,
+// the area list with its show/hide toggles, the area problems, and
 // the selected area's actions and properties. Like the zone panels it only
 // collects input: Update reports what the user asked for and the window
 // loop turns it into spawn.Document commands and camera moves.
 type AreaPanel struct {
-	// Tools are the dock's polygon, rectangle and circle tools.
+	// Tools are the toolbar's polygon, rectangle and circle tools.
 	Tools ToolPanel
 	// Info is the armed tool's hints, shown in the message card.
 	Info []string
@@ -79,6 +79,7 @@ type AreaPanel struct {
 	// loaded is the area the fields were last loaded for (0: none).
 	loaded spawn.AreaID
 	rows   map[spawn.AreaID]*areaRowWidgets
+	list   widget.List
 }
 
 // areaField is one property's text field; value is the area's, as last
@@ -251,43 +252,41 @@ func (p *AreaPanel) selected() *AreaRow {
 	return sel
 }
 
-// areaPanel is the population mode's inspector panel, under the map
-// section: the area list, the area problems and the selected area.
-func (s *Shell) areaPanel() []layout.FlexChild {
+// areaPanel is the population mode's inspector tab: the area list, the
+// area problems, the spawn XML's name, the selected area and its points.
+func (s *Shell) areaPanel() []layout.Widget {
 	p := &s.Spawn
 	note := locale.Text(s.Language, "spawn.areas.zero")
 	if len(p.Rows) > 0 {
 		note = locale.Plural(s.Language, "spawn.areas.count", len(p.Rows), nil)
 	}
-	children := []layout.FlexChild{
-		layout.Rigid(s.section(false, icon.Users, locale.Text(s.Language, "spawn.areas.title"), note)),
-	}
+	list := s.rowList(&p.list, len(p.Rows), func(i int) layout.Widget {
+		r := p.Rows[i]
+		return s.areaRow(r, p.widgets(r.ID), r.ID == p.Selected)
+	})
 	if len(p.Rows) == 0 {
-		children = append(children, layout.Rigid(s.dimLabel(locale.Text(s.Language, "spawn.areas.empty"))))
+		list = s.dimLabel(locale.Text(s.Language, "spawn.areas.empty"))
 	}
-	sel := p.selected()
-	for _, r := range p.Rows {
-		children = append(children, layout.Rigid(s.areaRow(r, p.widgets(r.ID), r.ID == p.Selected)))
+	sections := []layout.Widget{
+		s.section("list", icon.Users, locale.Text(s.Language, "spawn.areas.title"), note, layout.Rigid(list)),
+		s.problemList(&p.Problems),
 	}
-	children = append(children, s.problemList(&p.Problems)...)
-	children = append(children,
-		layout.Rigid(s.section(false, icon.CodeXML, locale.Text(s.Language, "spawn.xml.section"), "")),
+	sections = append(sections, s.selectedArea(p.selected())...)
+	return append(sections, s.section("xml", icon.CodeXML, locale.Text(s.Language, "spawn.xml.section"), "",
 		layout.Rigid(s.fieldLabel(locale.Text(s.Language, "spawn.xml.file"))),
 		layout.Rigid(s.field(&p.XMLName, p.XMLDefault, nil)),
-	)
-	return append(children, s.selectedArea(sel)...)
+	))
 }
 
-// selectedArea is the section on the selected area: the duplicate and
-// delete actions, the height window, its properties, then its points.
-func (s *Shell) selectedArea(sel *AreaRow) []layout.FlexChild {
+// selectedArea are the sections on the selected area: the duplicate and
+// delete actions, the height window and its properties, then its points.
+func (s *Shell) selectedArea(sel *AreaRow) []layout.Widget {
 	p := &s.Spawn
 	title := locale.Text(s.Language, "spawn.area.section")
 	if sel == nil {
-		return []layout.FlexChild{
-			layout.Rigid(s.section(false, icon.SlidersHorizontal, title, "")),
+		return []layout.Widget{s.section("selected", icon.SlidersHorizontal, title, "",
 			layout.Rigid(s.dimLabel(locale.Text(s.Language, "spawn.area.select_hint"))),
-		}
+		)}
 	}
 	field := func(f AreaField, label string) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
@@ -307,7 +306,6 @@ func (s *Shell) selectedArea(sel *AreaRow) []layout.FlexChild {
 		})
 	}
 	children := []layout.FlexChild{
-		layout.Rigid(s.section(false, icon.SlidersHorizontal, title, sel.Name)),
 		layout.Rigid(buttonRow(
 			s.button(&p.Duplicate, secondaryButton, icon.Copy, locale.Text(s.Language, "spawn.area.duplicate")),
 			s.button(&p.Delete, dangerButton, icon.Trash2, locale.Text(s.Language, "spawn.area.delete")),
@@ -323,34 +321,34 @@ func (s *Shell) selectedArea(sel *AreaRow) []layout.FlexChild {
 		pair(field(AreaRadius, locale.Text(s.Language, "spawn.field.radius")), field(AreaClearance, locale.Text(s.Language, "spawn.field.clearance"))),
 		layout.Rigid(s.dimLabel(locale.Text(s.Language, "spawn.field.hint"))),
 	)
-	return append(children, s.areaPoints()...)
+	return []layout.Widget{s.section("selected", icon.SlidersHorizontal, title, sel.Name, children...), s.areaPoints()}
 }
 
 // areaPoints is the section on the selected area's points: Gerar and
 // Regerar, the Static mesh como chão and Adicionar pontos toggles, the
 // free floor and spacing, and the warnings.
-func (s *Shell) areaPoints() []layout.FlexChild {
+func (s *Shell) areaPoints() layout.Widget {
 	p := &s.Spawn
 	generate := locale.Text(s.Language, "spawn.points.generate")
 	if p.Generating {
 		generate = locale.Text(s.Language, "spawn.points.generating")
 	}
 	children := []layout.FlexChild{
-		layout.Rigid(s.section(false, icon.MapPin, locale.Text(s.Language, "spawn.points.title"), p.PointsNote)),
 		layout.Rigid(buttonRow(
-			s.button(&p.Generate, primaryButton, icon.MapPin, generate),
+			s.button(&p.Generate, accentButton, icon.MapPin, generate),
 			s.button(&p.Regenerate, secondaryButton, icon.Redo2, locale.Text(s.Language, "spawn.points.regenerate")),
 		)),
-		layout.Rigid(s.spaced(s.toggleButton(&p.MeshFloor, icon.Layers, locale.Text(s.Language, "spawn.points.mesh_floor"), p.MeshFloorOn))),
-		layout.Rigid(s.spaced(s.toggleButton(&p.AddPoints, icon.Plus, locale.Text(s.Language, "spawn.points.add"), p.Adding))),
+		layout.Rigid(s.spaced(s.stretch(s.toggleButton(&p.AddPoints, icon.Plus, locale.Text(s.Language, "spawn.points.add"), p.Adding)))),
+		layout.Rigid(s.spaced(s.checkRow(&p.MeshFloor, locale.Text(s.Language, "spawn.points.mesh_floor"), p.MeshFloorOn))),
 	}
 	for _, line := range p.PointStats {
 		children = append(children, layout.Rigid(s.dimLabel(line)))
 	}
 	for _, line := range p.PointWarnings {
-		children = append(children, layout.Rigid(s.spaced(s.text(line, smallSize, font.Normal, warnText, 0))))
+		children = append(children, layout.Rigid(s.spaced(s.text(line, bodySize, font.Normal, gold, 0))))
 	}
-	return append(children, layout.Rigid(s.dimLabel(locale.Text(s.Language, "spawn.points.hint"))))
+	children = append(children, layout.Rigid(s.dimLabel(locale.Text(s.Language, "spawn.points.hint"))))
+	return s.section("points", icon.MapPin, locale.Text(s.Language, "spawn.points.title"), p.PointsNote, children...)
 }
 
 // areaRow is one list row, clickable to select: the colour swatch, the
@@ -384,8 +382,8 @@ func (s *Shell) areaRow(r AreaRow, w *areaRowWidgets, selected bool) layout.Widg
 											layout.Rigid(s.text(r.Name, bodySize, font.Medium, name, 1)),
 											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 												return layout.Flex{}.Layout(gtx,
-													layout.Flexed(1, s.text(r.Detail, captionSize, font.Normal, detail, 1)),
-													layout.Rigid(s.text(problemCount(s.Language, r.Problems), captionSize, font.Medium, problems, 1)),
+													layout.Flexed(1, s.text(r.Detail, bodySize, font.Normal, detail, 1)),
+													layout.Rigid(s.text(problemCount(s.Language, r.Problems), bodySize, font.Medium, problems, 1)),
 												)
 											}),
 										)
@@ -393,12 +391,7 @@ func (s *Shell) areaRow(r AreaRow, w *areaRowWidgets, selected bool) layout.Widg
 								)
 							})
 						})
-						switch {
-						case selected:
-							fillRRect(gtx, content, controlRadius, accentSoft, color.NRGBA{})
-						case w.pick.Hovered():
-							fillRRect(gtx, content, controlRadius, controlFill, color.NRGBA{})
-						}
+						fillRRect(gtx, content, controlRadius, rowColor(gtx, &w.pick, selected))
 						call.Add(gtx.Ops)
 						pointerCursor(gtx, content)
 						return layout.Dimensions{Size: content}

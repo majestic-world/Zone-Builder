@@ -174,14 +174,13 @@ func discardEditorEvents(gtx layout.Context, editors ...*widget.Editor) {
 // editPanel is the inspector's last section: the Z margin and the new
 // range source, then the current shape's box (a rectangle's), Z range and
 // move, then the selected vertex.
-func (s *Shell) editPanel() []layout.FlexChild {
+func (s *Shell) editPanel() layout.Widget {
 	p := &s.Edit
 	from := locale.Text(s.Language, "ui.edit.new_range.ground")
 	if p.FromVertices {
 		from = locale.Text(s.Language, "ui.edit.new_range.vertices")
 	}
 	children := []layout.FlexChild{
-		layout.Rigid(s.section(false, icon.Ruler, locale.Text(s.Language, "ui.edit.title"), "")),
 		layout.Rigid(s.fieldLabel(locale.Text(s.Language, "ui.edit.margin"))),
 		layout.Rigid(s.field(&p.Margin, strconv.Itoa(zone.DefaultZMargin), nil)),
 		layout.Rigid(s.fieldLabel(locale.Text(s.Language, "ui.edit.new_range"))),
@@ -227,5 +226,5 @@ func (s *Shell) editPanel() []layout.FlexChild {
 			)),
 		)
 	}
-	return children
+	return s.section("edit", icon.Ruler, locale.Text(s.Language, "ui.edit.title"), "", children...)
 }

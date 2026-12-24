@@ -13,7 +13,7 @@ import (
 
 // ZonePanel holds the zone controls: in the inspector, the name and type
 // of the next zone and the button that creates it and arms the chosen
-// shape tool; and the tool dock. It only collects input; the window loop
+// shape tool; and the toolbar's tools. It only collects input; the window loop
 // turns the requests into zone.Document commands.
 type ZonePanel struct {
 	Name widget.Editor
@@ -49,14 +49,16 @@ func (p *ZonePanel) CreateRequested(gtx layout.Context) bool {
 	return p.Create.Clicked(gtx)
 }
 
-func (s *Shell) zonePanel() []layout.FlexChild {
+// zonePanel is the section that makes a zone: a new one to draw, or one
+// from the water volumes.
+func (s *Shell) zonePanel() layout.Widget {
 	p := &s.Zone
-	return []layout.FlexChild{
-		layout.Rigid(s.section(false, icon.Plus, locale.Text(s.Language, "ui.zone.new"), "")),
+	return s.section("new", icon.Plus, locale.Text(s.Language, "ui.zone.new"), "",
 		layout.Rigid(s.fieldLabel(locale.Text(s.Language, "ui.zone.name"))),
 		layout.Rigid(s.field(&p.Name, locale.Text(s.Language, "ui.zone.name_hint"), nil)),
 		layout.Rigid(s.fieldLabel(locale.Text(s.Language, "ui.zone.type"))),
 		layout.Rigid(s.stepper(&p.PrevType, &p.NextType, nil, string(p.Type()))),
-		layout.Rigid(s.fullButton(&p.Create, limeButton, icon.Pencil, locale.Text(s.Language, "ui.zone.create"))),
-	}
+		layout.Rigid(s.spaced(s.fullButton(&p.Create, accentButton, icon.Pencil, locale.Text(s.Language, "ui.zone.create")))),
+		layout.Rigid(s.spaced(s.waterButton)),
+	)
 }

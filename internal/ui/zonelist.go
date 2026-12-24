@@ -60,6 +60,7 @@ type ZoneList struct {
 	CompileAll, CompileNone widget.Clickable
 
 	rows map[zone.ZoneID]*rowWidgets
+	list widget.List
 	// named is the selection NewName was last filled for.
 	named zone.ZoneID
 }
@@ -271,7 +272,7 @@ func (l *ZoneList) sync() *ZoneRow {
 // zoneList is the inspector's zone section: the search, the type filter
 // and its show/hide switch, the compile selection shortcuts and a row per
 // shown zone.
-func (s *Shell) zoneList() []layout.FlexChild {
+func (s *Shell) zoneList() layout.Widget {
 	l := &s.Zones
 	filter := locale.Text(s.Language, "ui.zone.all_types")
 	if t := l.filterType(); t != "" {
@@ -279,7 +280,6 @@ func (s *Shell) zoneList() []layout.FlexChild {
 	}
 	shown := l.shown()
 	children := []layout.FlexChild{
-		layout.Rigid(s.section(false, icon.List, locale.Text(s.Language, "ui.zone.title"), zoneListNote(s.Language, len(l.Rows), len(shown)))),
 		layout.Rigid(s.field(&l.Search, locale.Text(s.Language, "ui.zone.search"), icon.Search)),
 		layout.Rigid(s.stepper(&l.PrevFilter, &l.NextFilter, nil, filter)),
 	}
@@ -296,7 +296,7 @@ func (s *Shell) zoneList() []layout.FlexChild {
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Top: unit.Dp(2), Bottom: unit.Dp(8)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Flexed(1, s.text(locale.Text(s.Language, "ui.zone.compile"), smallSize, font.Medium, dimText, 1)),
+					layout.Flexed(1, s.text(locale.Text(s.Language, "ui.zone.compile"), bodySize, font.Medium, dimText, 1)),
 					layout.Rigid(s.chip(&l.CompileAll, locale.Text(s.Language, "ui.zone.all"), false)),
 					layout.Rigid(layout.Spacer{Width: unit.Dp(6)}.Layout),
 					layout.Rigid(s.chip(&l.CompileNone, locale.Text(s.Language, "ui.zone.none"), false)),
@@ -306,28 +306,27 @@ func (s *Shell) zoneList() []layout.FlexChild {
 	} else if len(l.Rows) == 0 {
 		children = append(children, layout.Rigid(s.dimLabel(locale.Text(s.Language, "ui.zone.empty"))))
 	}
-	for _, r := range shown {
-		children = append(children, layout.Rigid(s.zoneRow(r, l.widgets(r.ID), r.ID == l.Selected)))
-	}
-	return children
+	children = append(children, layout.Rigid(s.rowList(&l.list, len(shown), func(i int) layout.Widget {
+		r := shown[i]
+		return s.zoneRow(r, l.widgets(r.ID), r.ID == l.Selected)
+	})))
+	return s.section("list", icon.List, locale.Text(s.Language, "ui.zone.title"), zoneListNote(s.Language, len(l.Rows), len(shown)), children...)
 }
 
 // selectedZone is the inspector's section on the selected zone: its name,
 // the duplicate, colour and delete actions, the height window, and its
 // type and parameters.
-func (s *Shell) selectedZone() []layout.FlexChild {
+func (s *Shell) selectedZone() layout.Widget {
 	l := &s.Zones
 	selected := l.sync()
 	if selected == nil {
-		return []layout.FlexChild{
-			layout.Rigid(s.section(false, icon.SlidersHorizontal, locale.Text(s.Language, "ui.zone.selected"), "")),
+		return s.section("selected", icon.SlidersHorizontal, locale.Text(s.Language, "ui.zone.selected"), "",
 			layout.Rigid(s.dimLabel(locale.Text(s.Language, "ui.zone.select_hint"))),
-		}
+		)
 	}
 	children := []layout.FlexChild{
-		layout.Rigid(s.section(false, icon.SlidersHorizontal, locale.Text(s.Language, "ui.zone.selected"), selected.Name)),
 		layout.Rigid(s.fieldLabel(locale.Text(s.Language, "ui.zone.name"))),
-		layout.Rigid(s.fieldButton(&l.NewName, locale.Text(s.Language, "ui.zone.new_name"), nil, s.button(&l.Rename, primaryButton, icon.Pencil, locale.Text(s.Language, "ui.zone.rename")))),
+		layout.Rigid(s.fieldButton(&l.NewName, locale.Text(s.Language, "ui.zone.new_name"), nil, s.button(&l.Rename, secondaryButton, nil, locale.Text(s.Language, "ui.zone.rename")))),
 		layout.Rigid(buttonRow(
 			s.button(&l.Duplicate, secondaryButton, icon.Copy, locale.Text(s.Language, "ui.zone.duplicate")),
 			s.button(&l.Color, secondaryButton, icon.Palette, locale.Text(s.Language, "ui.zone.color")),
@@ -340,7 +339,7 @@ func (s *Shell) selectedZone() []layout.FlexChild {
 	if s.Height.Zone != "" && s.Height.Window.Closed {
 		children = append(children, layout.Rigid(s.spaced(s.fullButton(&s.Height.Reopen, secondaryButton, icon.ArrowUp, locale.Text(s.Language, "ui.zone.reopen_height")))))
 	}
-	return append(children, s.propertiesPanel()...)
+	return s.section("selected", icon.SlidersHorizontal, locale.Text(s.Language, "ui.zone.selected"), selected.Name, append(children, s.propertiesPanel()...)...)
 }
 
 func (l *ZoneList) has(id zone.ZoneID) bool {
@@ -391,7 +390,9 @@ func (s *Shell) zoneRow(r ZoneRow, w *rowWidgets, selected bool) layout.Widget {
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return w.compile.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 						return layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(8), Right: unit.Dp(8)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							return checkMark(gtx, w.compile.Value, w.compile.Hovered())
+							dims := checkMark(gtx, &w.compile, w.compile.Value)
+							pointerCursor(gtx, dims.Size)
+							return dims
 						})
 					})
 				}),
@@ -408,8 +409,8 @@ func (s *Shell) zoneRow(r ZoneRow, w *rowWidgets, selected bool) layout.Widget {
 											layout.Rigid(s.text(r.Name, bodySize, font.Medium, name, 1)),
 											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 												return layout.Flex{}.Layout(gtx,
-													layout.Flexed(1, s.text(kind, captionSize, font.Normal, detail, 1)),
-													layout.Rigid(s.text(problemCount(s.Language, r.Problems), captionSize, font.Medium, problems, 1)),
+													layout.Flexed(1, s.text(kind, bodySize, font.Normal, detail, 1)),
+													layout.Rigid(s.text(problemCount(s.Language, r.Problems), bodySize, font.Medium, problems, 1)),
 												)
 											}),
 										)
@@ -417,12 +418,7 @@ func (s *Shell) zoneRow(r ZoneRow, w *rowWidgets, selected bool) layout.Widget {
 								)
 							})
 						})
-						switch {
-						case selected:
-							fillRRect(gtx, content, controlRadius, accentSoft, color.NRGBA{})
-						case w.pick.Hovered():
-							fillRRect(gtx, content, controlRadius, controlFill, color.NRGBA{})
-						}
+						fillRRect(gtx, content, controlRadius, rowColor(gtx, &w.pick, selected))
 						call.Add(gtx.Ops)
 						pointerCursor(gtx, content)
 						return layout.Dimensions{Size: content}
@@ -435,18 +431,17 @@ func (s *Shell) zoneRow(r ZoneRow, w *rowWidgets, selected bool) layout.Widget {
 	}
 }
 
-// swatch is a small rounded square of colour c, outlined only when
+// swatch is a small rounded square of colour c, shrunk to a dot when
 // hidden.
 func swatch(c color.NRGBA, hidden bool) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		n := gtx.Dp(unit.Dp(10))
 		sz := image.Point{X: n, Y: n}
-		rr := clip.UniformRRect(image.Rectangle{Max: sz}, gtx.Dp(3))
+		box := image.Rectangle{Max: sz}
 		if hidden {
-			paint.FillShape(gtx.Ops, c, clip.Stroke{Path: rr.Path(gtx.Ops), Width: float32(gtx.Dp(1.5))}.Op())
-		} else {
-			paint.FillShape(gtx.Ops, c, rr.Op(gtx.Ops))
+			box = box.Inset(gtx.Dp(3))
 		}
+		paint.FillShape(gtx.Ops, c, clip.UniformRRect(box, gtx.Dp(3)).Op(gtx.Ops))
 		return layout.Dimensions{Size: sz}
 	}
 }

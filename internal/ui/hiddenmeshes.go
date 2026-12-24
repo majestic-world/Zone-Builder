@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"image"
+
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/unit"
@@ -24,10 +26,11 @@ func (m *MeshMenu) HideRequested(gtx layout.Context) bool {
 	return m.Menu.Chosen(gtx, &m.hide)
 }
 
-// meshMenu lays the mesh menu out while it is open.
-func (s *Shell) meshMenu(gtx layout.Context) {
+// meshMenu lays the mesh menu out while it is open, over the viewport that
+// starts at origin.
+func (s *Shell) meshMenu(gtx layout.Context, origin image.Point) {
 	m := &s.MeshMenu
-	s.contextMenu(gtx, &m.Menu, MenuItem{Click: &m.hide, Icon: icon.EyeOff, Text: locale.Format(s.Language, "ui.meshes.hide", map[string]string{"name": m.Name})})
+	s.contextMenu(gtx, &m.Menu, origin, MenuItem{Click: &m.hide, Icon: icon.EyeOff, Text: locale.Format(s.Language, "ui.meshes.hide", map[string]string{"name": m.Name})})
 }
 
 // hiddenMeshesPanelRows is how many hidden meshes the map section lists;
@@ -82,21 +85,20 @@ func (h *HiddenMeshes) Discard(gtx layout.Context) {
 	}
 }
 
-// hiddenMeshes are the map section's rows of the hidden static meshes,
-// under a label with their count, at most hiddenMeshesPanelRows of them
-// and Ver todos for the rest; a hint on how to hide one while none is.
+// hiddenMeshes are the map tab's rows of the hidden static meshes, at most
+// hiddenMeshesPanelRows of them and Ver todos for the rest; a hint on how
+// to hide one while none is.
 func (s *Shell) hiddenMeshes() []layout.FlexChild {
 	h := &s.HiddenMeshes
 	n := len(h.Rows)
-	children := []layout.FlexChild{layout.Rigid(s.hiddenMeshesHeader)}
 	if n == 0 {
-		return append(children, layout.Rigid(s.dimLabel(locale.Text(s.Language, "ui.meshes.hidden_hint"))))
+		return []layout.FlexChild{layout.Rigid(s.dimLabel(locale.Text(s.Language, "ui.meshes.hidden_hint")))}
 	}
 	shown := min(n, hiddenMeshesPanelRows)
 	if len(h.show) < shown {
 		h.show = append(h.show, make([]widget.Clickable, shown-len(h.show))...)
 	}
-	children = append(children, s.hiddenMeshRows(h.Rows[:shown], h.show)...)
+	children := s.hiddenMeshRows(h.Rows[:shown], h.show)
 	if n > hiddenMeshesPanelRows {
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if h.viewAll.Clicked(gtx) {
@@ -108,19 +110,12 @@ func (s *Shell) hiddenMeshes() []layout.FlexChild {
 	return append(children, layout.Rigid(s.spaced(s.fullButton(&h.showAll, secondaryButton, icon.Eye, locale.Text(s.Language, "ui.meshes.show_all")))))
 }
 
-// hiddenMeshesHeader is the list's title with the count of hidden meshes.
-func (s *Shell) hiddenMeshesHeader(gtx layout.Context) layout.Dimensions {
-	n := len(s.HiddenMeshes.Rows)
-	count := locale.Text(s.Language, "ui.meshes.none")
-	if n > 0 {
-		count = locale.Plural(s.Language, "ui.meshes.hidden_count", n, nil)
+// hiddenMeshesCount says how many meshes are hidden.
+func (s *Shell) hiddenMeshesCount() string {
+	if n := len(s.HiddenMeshes.Rows); n > 0 {
+		return locale.Plural(s.Language, "ui.meshes.hidden_count", n, nil)
 	}
-	return layout.Inset{Bottom: unit.Dp(6)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, s.text(locale.Text(s.Language, "ui.meshes.hidden_title"), smallSize, font.Medium, dimText, 1)),
-			layout.Rigid(s.text(count, smallSize, font.Normal, dimText, 1)),
-		)
-	})
+	return locale.Text(s.Language, "ui.meshes.none")
 }
 
 // hiddenMeshRows are a row per name, with its Mostrar from show.
@@ -147,7 +142,7 @@ func (s *Shell) hiddenMeshesWindow(gtx layout.Context) layout.Dimensions {
 	h := &s.HiddenMeshes
 	return h.Window.Layout(gtx, s, icon.EyeOff, locale.Text(s.Language, "ui.meshes.hidden_title"), func(gtx layout.Context) layout.Dimensions {
 		n := len(h.Rows)
-		children := []layout.FlexChild{layout.Rigid(s.hiddenMeshesHeader)}
+		children := []layout.FlexChild{layout.Rigid(s.dimLabel(s.hiddenMeshesCount()))}
 		if n == 0 {
 			children = append(children, layout.Rigid(s.dimLabel(locale.Text(s.Language, "ui.meshes.hidden_hint"))))
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)

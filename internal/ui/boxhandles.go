@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 
 	"gioui.org/f32"
 	"gioui.org/layout"
@@ -23,6 +24,10 @@ type BoxHandles struct {
 	// none.
 	Active int
 }
+
+// turnColor is the turn handle's violet: a colour of the scene, apart from
+// the axes' and from the yellow of what is being dragged.
+var turnColor = color.NRGBA{R: 0x8B, G: 0x5C, B: 0xF6, A: 0xFF}
 
 // boxTurnHandle is BoxHandles.Active while the turn handle is dragged.
 const boxTurnHandle = 6
@@ -52,7 +57,7 @@ func (h BoxHandles) Layout(gtx layout.Context) layout.Dimensions {
 			min := h.TurnAt.Round().Sub(image.Pt(r, r))
 			return clip.Ellipse{Min: min, Max: min.Add(image.Pt(2*r, 2*r))}
 		}
-		c := accent
+		c := turnColor
 		if h.Active == boxTurnHandle {
 			c = arrowActive
 		}

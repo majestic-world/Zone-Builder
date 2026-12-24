@@ -266,7 +266,7 @@ func committed(gtx layout.Context, e *widget.Editor, focused *bool) bool {
 	return commit
 }
 
-// propertiesPanel is the selected zone's type, with the whole list
+// propertiesPanel are the rows on the selected zone's type, with the whole list
 // unfolding under it, and its parameters, each removable, then the fields
 // that add one.
 func (s *Shell) propertiesPanel() []layout.FlexChild {
@@ -294,7 +294,7 @@ func (s *Shell) propertiesPanel() []layout.FlexChild {
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Inset{Bottom: unit.Dp(4)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Flexed(1, s.text(f.name, smallSize, font.Medium, textColor, 1)),
+						layout.Flexed(1, s.text(f.name, bodySize, font.Medium, textColor, 1)),
 						layout.Rigid(s.iconToggle(&f.remove, icon.Trash2, false)),
 					)
 				})

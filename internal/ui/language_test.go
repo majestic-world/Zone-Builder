@@ -23,14 +23,17 @@ func TestLanguageSwitchKeepsEditorsAndViewport(t *testing.T) {
 		s.Language = language
 		var ops op.Ops
 		gtx := layout.Context{Ops: &ops, Constraints: layout.Exact(image.Pt(1280, 800))}
-		gtx.Constraints.Min = image.Point{}
-		selector := s.languageSelector(gtx).Size
-		if selector.X > 170 || selector.Y > 50 || selector.X < 100 || selector.Y < 32 {
-			t.Fatalf("language selector does not fit the compact top card: %v", selector)
-		}
+		// On the home screen the viewport has all the space under the title
+		// bar; in a mode, what the docked bars leave.
+		s.Mode = ModeHome
 		want := image.Rect(0, gtx.Dp(titleBarHeight), 1280, 800)
 		if got := s.Layout(gtx); got != want || s.Viewport.Size() != want.Size() {
-			t.Fatalf("viewport after %q: %v", language, got)
+			t.Fatalf("home viewport after %q: %v", language, got)
+		}
+		s.Mode = ModeZones
+		want = image.Rect(0, gtx.Dp(titleBarHeight+toolbarHeight), 1280-gtx.Dp(inspectorWidth), 800-gtx.Dp(statusBarHeight))
+		if got := s.Layout(gtx); got != want || s.Viewport.Size() != want.Size() {
+			t.Fatalf("viewport after %q: %v, want %v", language, got, want)
 		}
 		if s.Tile.Text() != "23_24" || s.Zone.Name.Text() != "unfinished zone" || !s.Project.Unsaved {
 			t.Fatalf("editing state changed after selecting %q", language)

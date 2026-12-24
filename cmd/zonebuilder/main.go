@@ -169,6 +169,7 @@ func run(w *app.Window, sess *session, fields startFields, proj string, start *c
 	matchWindowDPIAwareness()
 
 	shell := ui.NewShell(ui.NewTheme(), fields.client, fields.tile)
+	shell.Version = "v" + version
 	shell.Language = sess.cfg.Language
 	shell.Project.RecentMaps = sess.cfg.RecentMaps
 
@@ -217,12 +218,12 @@ func run(w *app.Window, sess *session, fields startFields, proj string, start *c
 				}
 			}
 		case app.ConfigEvent:
-			shell.Title = e.Config.Title
 			shell.Decorations.Maximized = e.Config.Mode == app.Maximized
 		case app.DestroyEvent:
 			return e.Err
 		case app.FrameEvent:
 			gtx := app.NewContext(&ops, e)
+			shell.Begin(gtx)
 			if actions := shell.Decorations.Update(gtx); actions != 0 {
 				w.Perform(actions)
 			}

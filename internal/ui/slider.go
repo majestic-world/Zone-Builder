@@ -16,7 +16,7 @@ import (
 const sliderLabelWidth = unit.Dp(92)
 
 // slider is a horizontal slider over f with its name on the left: a track
-// filled violet up to the thumb, which follows the pointer while dragged.
+// filled up to the thumb, which follows the pointer while dragged.
 func (s *Shell) slider(f *widget.Float, name string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Bottom: unit.Dp(6)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -24,7 +24,7 @@ func (s *Shell) slider(f *widget.Float, name string) layout.Widget {
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					w := gtx.Dp(sliderLabelWidth)
 					gtx.Constraints.Min.X, gtx.Constraints.Max.X = w, w
-					return s.text(name, smallSize, font.Normal, dimText, 1)(gtx)
+					return s.text(name, bodySize, font.Normal, dimText, 1)(gtx)
 				}),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					return sliderTrack(gtx, f)
@@ -45,12 +45,10 @@ func sliderTrack(gtx layout.Context, f *widget.Float) layout.Dimensions {
 	thumb := r + int(float32(length)*pos)
 	bar := gtx.Dp(4)
 	y := (size.Y - bar) / 2
-	paint.FillShape(gtx.Ops, controlHover, clip.UniformRRect(image.Rect(r, y, r+length, y+bar), bar/2).Op(gtx.Ops))
-	paint.FillShape(gtx.Ops, accent, clip.UniformRRect(image.Rect(r, y, thumb, y+bar), bar/2).Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, pressColor, clip.UniformRRect(image.Rect(r, y, r+length, y+bar), bar/2).Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, gold, clip.UniformRRect(image.Rect(r, y, thumb, y+bar), bar/2).Op(gtx.Ops))
 	c := image.Pt(thumb, size.Y/2)
-	paint.FillShape(gtx.Ops, accent, clip.Ellipse{Min: c.Sub(image.Pt(r, r)), Max: c.Add(image.Pt(r, r))}.Op(gtx.Ops))
-	in := r - gtx.Dp(3)
-	paint.FillShape(gtx.Ops, white, clip.Ellipse{Min: c.Sub(image.Pt(in, in)), Max: c.Add(image.Pt(in, in))}.Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, gold, clip.Ellipse{Min: c.Sub(image.Pt(r, r)), Max: c.Add(image.Pt(r, r))}.Op(gtx.Ops))
 
 	off := op.Offset(image.Pt(r, 0)).Push(gtx.Ops)
 	g := gtx

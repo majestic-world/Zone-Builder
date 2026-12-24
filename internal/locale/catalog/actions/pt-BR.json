@@ -22,7 +22,7 @@
   "actions.map.meshes_hidden": "Static meshes ocultos: só terreno e BSP",
   "actions.map.grid_hidden": "Grade do chão oculta",
   "actions.map.grid_visible": "Chão: grade das células do terreno, linha forte a cada {step}",
-  "actions.mesh.hidden": "{name} oculto: listado em Static meshes ocultos, no painel do mapa",
+  "actions.mesh.hidden": "{name} oculto: listado em Static meshes ocultos, na aba Mapa",
   "actions.mesh.shown": "{name} visível de novo",
   "actions.mesh.all_shown": {"one": "{count} static mesh visível de novo", "other": "{count} static meshes visíveis de novo"},
   "actions.xml.copied": "{name} copiado para a área de transferência",

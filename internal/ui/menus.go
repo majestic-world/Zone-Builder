@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"image"
+
 	"gioui.org/layout"
 	"gioui.org/widget"
 
@@ -41,8 +43,9 @@ func (w *WaterMenu) CompileRequested(gtx layout.Context) bool {
 	return w.Menu.Chosen(gtx, &w.Compile) && !w.Disabled
 }
 
-// waterMenu lays the water menu out while it is open.
-func (s *Shell) waterMenu(gtx layout.Context) {
+// waterMenu lays the water menu out while it is open, over the viewport
+// that starts at origin.
+func (s *Shell) waterMenu(gtx layout.Context, origin image.Point) {
 	w := &s.WaterMenu
-	s.contextMenu(gtx, &w.Menu, MenuItem{Click: &w.Compile, Icon: icon.Droplets, Text: locale.Text(s.Language, "ui.water.compile"), Disabled: w.Disabled})
+	s.contextMenu(gtx, &w.Menu, origin, MenuItem{Click: &w.Compile, Icon: icon.Droplets, Text: locale.Text(s.Language, "ui.water.compile"), Disabled: w.Disabled})
 }

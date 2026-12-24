@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"image/color"
-
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/unit"
@@ -44,7 +42,7 @@ func (l *ProblemList) Clicked(gtx layout.Context) (int, bool) {
 
 // problemList is the problem section of list l: the zone mode's Problems,
 // or the population mode's Spawn.Problems.
-func (s *Shell) problemList(l *ProblemList) []layout.FlexChild {
+func (s *Shell) problemList(l *ProblemList) layout.Widget {
 	if len(l.picks) < len(l.Rows) {
 		l.picks = append(l.picks, make([]widget.Clickable, len(l.Rows)-len(l.picks))...)
 	}
@@ -54,16 +52,14 @@ func (s *Shell) problemList(l *ProblemList) []layout.FlexChild {
 			errors++
 		}
 	}
-	children := []layout.FlexChild{
-		layout.Rigid(s.section(false, icon.TriangleAlert, locale.Text(s.Language, "ui.problems.title"), problemNote(s.Language, errors, len(l.Rows)-errors))),
-	}
+	var children []layout.FlexChild
 	if errors == 0 {
 		children = append(children, layout.Rigid(s.dimLabel(locale.Text(s.Language, "ui.problems.ready"))))
 	}
 	for i, r := range l.Rows {
 		children = append(children, layout.Rigid(s.problemRow(r, &l.picks[i])))
 	}
-	return children
+	return s.section("problems", icon.TriangleAlert, locale.Text(s.Language, "ui.problems.title"), problemNote(s.Language, errors, len(l.Rows)-errors), children...)
 }
 
 // problemNote counts the problems and the warnings for the section's
@@ -97,7 +93,7 @@ func (s *Shell) problemRow(r ProblemRow, pick *widget.Clickable) layout.Widget {
 								return layout.Inset{Top: unit.Dp(1), Right: unit.Dp(10)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 									mark, ink := icon.TriangleAlert, errorText
 									if r.Warning {
-										mark, ink = icon.CircleAlert, warnText
+										mark, ink = icon.CircleAlert, gold
 									}
 									return mark.Layout(gtx, 14, ink)
 								})
@@ -105,36 +101,23 @@ func (s *Shell) problemRow(r ProblemRow, pick *widget.Clickable) layout.Widget {
 							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 									layout.Rigid(s.text(r.Zone, bodySize, font.Medium, textColor, 1)),
-									layout.Rigid(s.text(r.Message, smallSize, font.Normal, messageInk(r), 0)),
+									layout.Rigid(s.text(r.Message, bodySize, font.Normal, dimText, 0)),
 								)
 							}),
 						)
 					})
 				})
-				bg := errorSoft
-				switch {
-				case r.Warning && pick.Hovered():
-					bg = warnSoftHover
-				case r.Warning:
-					bg = warnSoft
-				case pick.Hovered():
-					bg = errorSoftHover
+				bg := rowColor(gtx, pick, false)
+				if bg.A == 0 {
+					bg = raisedColor
 				}
-				fillRRect(gtx, content, controlRadius, bg, color.NRGBA{})
+				fillRRect(gtx, content, controlRadius, bg)
 				call.Add(gtx.Ops)
 				pointerCursor(gtx, content)
 				return layout.Dimensions{Size: content}
 			})
 		})
 	}
-}
-
-// messageInk is the colour of r's message.
-func messageInk(r ProblemRow) color.NRGBA {
-	if r.Warning {
-		return warnText
-	}
-	return errorText
 }
 
 // problemCount is a zone's problem count as the zone list shows it.

@@ -17,7 +17,7 @@ import (
 func TestTitleBarKeepsWindowActionsSeparateFromPicking(t *testing.T) {
 	s := NewShell(NewTheme(), "", "")
 	s.Mode = ModeZones
-	s.Title = strings.Repeat("long project name ", 40) + ".zbproj"
+	s.Project.Name = strings.Repeat("long project name ", 40) + ".zbproj"
 	var router input.Router
 	var ops op.Ops
 	gtx := layout.Context{
@@ -59,7 +59,7 @@ func TestTitleBarKeepsWindowActionsSeparateFromPicking(t *testing.T) {
 			t.Fatal("scene click did not reach the viewport")
 		}
 		if p, ok := e.(pointer.Event); ok && p.Kind == pointer.Press {
-			if want := f32.Pt(850, 600-float32(viewport.Min.Y)); p.Position != want {
+			if want := f32.Pt(850-float32(viewport.Min.X), 600-float32(viewport.Min.Y)); p.Position != want {
 				t.Fatalf("picked at %v, want %v", p.Position, want)
 			}
 			break

@@ -60,7 +60,7 @@ func (p *HeightPanel) init() {
 		e.SingleLine, e.Submit = true, true
 	}
 	p.Step.SetText(strconv.Itoa(DefaultZStep))
-	p.Window.Width, p.Window.Height, p.Window.Left, p.Window.Top = 350, 660, 112, 84
+	p.Window.Width, p.Window.Height = 340, 700
 }
 
 // StepZ is Step as a positive number of units, DefaultZStep when the field
@@ -115,7 +115,7 @@ func (s *Shell) heightWindow(gtx layout.Context) layout.Dimensions {
 			layout.Rigid(s.fieldLabel(locale.Text(s.Language, "ui.height.step"))),
 			layout.Rigid(s.field(&p.Step, strconv.Itoa(DefaultZStep), nil)),
 			layout.Rigid(buttonRow(
-				s.button(&p.Up, primaryButton, icon.ArrowUp, locale.Text(s.Language, "ui.height.up")),
+				s.button(&p.Up, secondaryButton, icon.ArrowUp, locale.Text(s.Language, "ui.height.up")),
 				s.button(&p.Down, secondaryButton, icon.ArrowDown, locale.Text(s.Language, "ui.height.down")),
 			)),
 			layout.Rigid(s.fieldLabel(locale.Text(s.Language, "ui.height.base"))),

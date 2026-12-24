@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"image"
-	"image/color"
 	"slices"
 
 	"gioui.org/font"
@@ -111,7 +109,7 @@ func (w *WaterWindow) Discard(gtx layout.Context) {
 // window, with the count of loaded volumes.
 func (s *Shell) waterButton(gtx layout.Context) layout.Dimensions {
 	w := &s.Water
-	return layout.Inset{Top: unit.Dp(8)}.Layout(gtx, s.fullButton(&w.open, secondaryButton, icon.Droplets, locale.Plural(s.Language, "ui.water.open", len(w.Rows), nil)))
+	return s.fullButton(&w.open, secondaryButton, icon.Droplets, locale.Plural(s.Language, "ui.water.open", len(w.Rows), nil))(gtx)
 }
 
 // waterWindow lays the water window out over the viewport, while open.
@@ -148,7 +146,7 @@ func (s *Shell) waterWindow(gtx layout.Context) layout.Dimensions {
 		for i, r := range w.Rows {
 			if i == 0 || r.Tile != w.Rows[i-1].Tile {
 				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Top: unit.Dp(6), Bottom: unit.Dp(4)}.Layout(gtx, s.text(r.Tile, smallSize, font.Medium, dimText, 1))
+					return layout.Inset{Top: unit.Dp(6), Bottom: unit.Dp(4)}.Layout(gtx, s.text(r.Tile, bodySize, font.Medium, dimText, 1))
 				}))
 			}
 			children = append(children, layout.Rigid(s.waterRow(r, &w.toggles[i])))
@@ -186,33 +184,21 @@ func (s *Shell) waterRow(r WaterRow, toggle *widget.Clickable) layout.Widget {
 					return layout.UniformInset(unit.Dp(6)).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								if r.Disabled {
-									size := image.Pt(gtx.Dp(16), gtx.Dp(16))
-									fillRRect(gtx, size, 3, color.NRGBA{}, hairline)
-									return layout.Dimensions{Size: size}
-								}
-								return checkMark(gtx, r.Checked, toggle.Hovered())
+								return checkMark(gtx, toggle, r.Checked)
 							}),
 							layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
 							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 									layout.Rigid(s.text(r.Label, bodySize, font.Medium, label, 1)),
-									layout.Rigid(s.text(r.Detail, captionSize, font.Normal, detail, 0)),
+									layout.Rigid(s.text(r.Detail, bodySize, font.Normal, detail, 0)),
 								)
 							}),
 						)
 					})
 				})
-				switch {
-				case r.Checked:
-					fillRRect(gtx, content, controlRadius, accentSoft, color.NRGBA{})
-				case toggle.Hovered():
-					fillRRect(gtx, content, controlRadius, controlFill, color.NRGBA{})
-				}
+				fillRRect(gtx, content, controlRadius, rowColor(gtx, toggle, r.Checked))
 				call.Add(gtx.Ops)
-				if !r.Disabled {
-					pointerCursor(gtx, content)
-				}
+				pointerCursor(gtx, content)
 				return layout.Dimensions{Size: content}
 			})
 		})

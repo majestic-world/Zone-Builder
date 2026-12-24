@@ -21,7 +21,7 @@ import (
 // owner closes it when an item is chosen (Chosen).
 type ContextMenu struct {
 	open bool
-	// at is the card's top-left corner, in window pixels.
+	// at is the card's top-left corner; see Open.
 	at      image.Point
 	dismiss pointerSink
 	sink    pointerSink
@@ -36,7 +36,8 @@ type MenuItem struct {
 	Disabled bool
 }
 
-// Open opens the menu with its top-left corner at p, in window pixels.
+// Open opens the menu with its top-left corner at p, in the pixels of the
+// area it belongs to: the viewport's menus take viewport positions.
 func (m *ContextMenu) Open(p image.Point) {
 	m.open, m.at = true, p
 }
@@ -62,8 +63,9 @@ func (m *ContextMenu) Chosen(gtx layout.Context, c *widget.Clickable) bool {
 }
 
 // contextMenu lays m out over everything drawn before it, kept inside the
-// window, while it is open.
-func (s *Shell) contextMenu(gtx layout.Context, m *ContextMenu, items ...MenuItem) {
+// window, while it is open. origin is where the area it belongs to starts
+// in the window.
+func (s *Shell) contextMenu(gtx layout.Context, m *ContextMenu, origin image.Point, items ...MenuItem) {
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: &m.dismiss, Kinds: pointer.Press})
 		if !ok {
@@ -102,24 +104,22 @@ func (s *Shell) contextMenu(gtx layout.Context, m *ContextMenu, items ...MenuIte
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 		})
 	})
-	p := image.Pt(
-		max(0, min(m.at.X, gtx.Constraints.Max.X-size.X)),
-		max(0, min(m.at.Y, gtx.Constraints.Max.Y-size.Y)),
-	)
+	p := m.at.Add(origin)
+	p.X = max(0, min(p.X, gtx.Constraints.Max.X-size.X))
+	p.Y = max(0, min(p.Y, gtx.Constraints.Max.Y-size.Y))
 	place(gtx, p, call)
 }
 
 // menuItem is a 220×34 dp row: the icon, then the text; hovering tints
 // it, unless it is disabled.
 func (s *Shell) menuItem(it MenuItem) layout.Widget {
-	row := func(gtx layout.Context, hovered bool) layout.Dimensions {
+	row := func(gtx layout.Context, bg color.NRGBA) layout.Dimensions {
 		size := image.Pt(gtx.Dp(220), gtx.Dp(34))
 		ink := textColor
 		if it.Disabled {
-			ink = dimText
-		} else if hovered {
-			fillRRect(gtx, size, controlRadius, controlHover, color.NRGBA{})
+			ink = faintText
 		}
+		fillRRect(gtx, size, controlRadius, bg)
 		at(gtx, image.Pt(gtx.Dp(10), (size.Y-gtx.Dp(iconSize))/2), func(gtx layout.Context) layout.Dimensions {
 			return it.Icon.Layout(gtx, iconSize, dimText)
 		})
@@ -129,10 +129,10 @@ func (s *Shell) menuItem(it MenuItem) layout.Widget {
 	}
 	return func(gtx layout.Context) layout.Dimensions {
 		if it.Disabled {
-			return row(gtx, false)
+			return row(gtx, color.NRGBA{})
 		}
 		return it.Click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			dims := row(gtx, it.Click.Hovered())
+			dims := row(gtx, rowColor(gtx, it.Click, false))
 			pointerCursor(gtx, dims.Size)
 			return dims
 		})

@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"image/color"
 	"io"
 	"strings"
 
@@ -17,9 +16,6 @@ import (
 	"zonebuilder/internal/ui/icon"
 	"zonebuilder/internal/zonexml"
 )
-
-// codeSurface is the well the XML sits in.
-var codeSurface = color.NRGBA{R: 0x0B, G: 0x0B, B: 0x0E, A: 0xFF}
 
 // XMLWindow shows the last compilation in a window floating over the
 // viewport: each file's suggested name, its XML in a read-only field the
@@ -144,12 +140,13 @@ func (s *Shell) code(e *widget.Editor) layout.Widget {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				ed := material.Editor(s.Theme, e, "")
 				ed.Color = textColor
-				ed.SelectionColor = accentSoft
+				ed.SelectionColor = focusColor
 				ed.Font = font.Font{Typeface: fonts.Mono}
-				ed.TextSize = smallSize
+				ed.TextSize = bodySize
 				return layout.UniformInset(unit.Dp(12)).Layout(gtx, ed.Layout)
 			})
-			fillRRect(gtx, content, controlRadius, codeSurface, hairline)
+			defer s.fieldArea(gtx, content)()
+			fillRRect(gtx, content, controlRadius, wellColor)
 			call.Add(gtx.Ops)
 			return layout.Dimensions{Size: content}
 		})

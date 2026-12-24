@@ -263,6 +263,76 @@ func TestAreaPanelEnterAndBlurStillApplyEdits(t *testing.T) {
 	}
 }
 
+// In the whole window, a press off a field gives the keyboard to the
+// viewport and applies what the field holds; a press inside the field being
+// edited keeps the focus and applies nothing. Catches a field that stays
+// focused, or one that commits half-typed text when the caret is moved.
+func TestPressOffAFieldAppliesItAndPressInsideKeepsEditing(t *testing.T) {
+	s := NewShell(NewTheme(), "", "22_22")
+	s.Mode, s.Tiles = ModePopulate, "22_22"
+	doc := spawn.NewDocument()
+	id := doc.NewAreaID()
+	if err := doc.Apply(spawn.CreateArea{ID: id, Name: "area", Params: spawn.Params{Count: 50, Radius: 20, Clearance: 32}}); err != nil {
+		t.Fatal(err)
+	}
+	s.Spawn.Rows, s.Spawn.Selected = []AreaRow{{ID: id, Name: "area"}}, id
+	for _, id := range []string{"list", "problems", "points", "xml"} {
+		s.folds[id] = &fold{closed: true}
+	}
+	var router input.Router
+	var ops op.Ops
+	frame := func() []any {
+		gtx := layout.Context{Ops: &ops, Source: router.Source(), Constraints: layout.Exact(image.Pt(1280, 900))}
+		s.Begin(gtx)
+		for {
+			if _, ok := s.Viewport.Update(gtx); !ok {
+				break
+			}
+		}
+		a, ok := doc.Area(id)
+		reqs := s.Spawn.Update(gtx, a, ok)
+		s.Layout(gtx)
+		router.Frame(&ops)
+		ops.Reset()
+		return reqs
+	}
+	press := func(x, y float32) {
+		router.Queue(
+			pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(x, y)},
+			pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: f32.Pt(x, y)},
+		)
+	}
+	e := &s.Spawn.fields[AreaCount].editor
+	frame()
+	// Find the count field by pressing down the open section's body, which
+	// starts under 3 section headers (pressing those would fold it).
+	y := float32(48 + 44 + 3*43)
+	for ; y < 900; y += 6 {
+		press(1100, y)
+		frame()
+		if router.Source().Focused(e) {
+			break
+		}
+	}
+	if y >= 900 {
+		t.Fatal("no press reached the count field")
+	}
+	router.Queue(key.EditEvent{Range: key.Range{Start: 0, End: 2}, Text: "80"})
+	frame()
+	press(1100, y)
+	if reqs := append(frame(), frame()...); len(reqs) != 0 || !router.Source().Focused(e) || e.Text() != "80" {
+		t.Fatalf("press inside the field: requests %#v, focused %v, text %q", reqs, router.Source().Focused(e), e.Text())
+	}
+	press(1100, 880) // the empty end of the inspector
+	reqs := append(frame(), frame()...)
+	if len(reqs) != 1 || reqs[0] != (SetAreaField{Area: id, Field: AreaCount, Text: "80"}) {
+		t.Fatalf("press off the field: requests %#v, want the count applied once", reqs)
+	}
+	if src := router.Source(); src.Focused(e) || !src.Focused(&s.Viewport) {
+		t.Fatalf("after pressing off the field: field focused %v, viewport focused %v", src.Focused(e), src.Focused(&s.Viewport))
+	}
+}
+
 func TestAreaPanelDiscardDoesNotReplayGeneration(t *testing.T) {
 	h := newAreaPanelInput(t)
 	h.edit(AreaCount, "80")
